@@ -1,129 +1,132 @@
 import argparse
-import torch
-import sys
 import json
-from src.loader import build_model, inject_lora_layers 
-from inference import predict_password # Import logic
-from src.config import Config
-
+import sys
+import time
 import warnings
+from tqdm import tqdm
+from src.config import Config
+from src.loader import load_full_system
+from inference import predict_password
+
 warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
+
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(description="PassLLM Command Line Tool")
-    parser.add_argument("--file", type=str, default=None, required = True, help="Path to target.json file with PII")
-    parser.add_argument("--weights", type=str, default=None, help="Path to model weights (default: from config)")
-    parser.add_argument("--fast", action="store_true", help="Use fast mode (less accurate, quicker, for low-end GPUs)")
-    parser.add_argument("--superfast", action="store_true", help="Use super fast mode (least accurate, quickest, for very low-end GPUs)")
-    parser.add_argument("--deep", action="store_true", help="Use deep mode (highest accuracy, slowest, for high-end GPUs)")
+    parser = argparse.ArgumentParser(description="PassLLM High-Speed Inference CLI")
+    parser.add_argument("--file", type=str, required=True, help="Path to target.jsonl file with PII")
+    parser.add_argument("--weights", type=str, default=None, help="Path to LoRA .pth weights")
+    parser.add_argument("--superfast", action="store_true", help="Use superfast schedule [10, 20, 30]")
+    parser.add_argument("--fast", action="store_true", help="Use fast schedule [30, 50, 70]")
+    parser.add_argument("--deep", action="store_true", help="Use deep schedule [100, 200, 300]")
+    parser.add_argument("--superdeep", action="store_true", help="Use superdeep schedule [200, 300, 500]")
     return parser.parse_args()
 
-def load_profile(args):
-    profile = {}
 
-    if args.file:
-        try:
-            with open(args.file, 'r', encoding='utf-8') as f:
-                profile = json.load(f)
-            print(f"[+] Loaded target info from: {args.file}")
-        except Exception as e:
-            print(f"[!] Error loading JSON: {e}")
-            sys.exit(1)
-            
+def load_profile(path: str) -> dict:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            profile = json.load(f)
+        print(f"[+] Loaded target info from: {path}")
+    except Exception as e:
+        print(f"[!] Error loading JSON: {e}")
+        sys.exit(1)
+
     if not profile:
         print("[!] Error: No target information provided.")
-        print("    Usage: python app.py --file target.json")
         sys.exit(1)
-
     return profile
 
-def load():
-    print("[+] Loading PassLLM System for Web UI...")
-    try:
-        model, tokenizer = build_model()
-        model = inject_lora_layers(model)
-
-        weights_path = Config.WEIGHTS_FILE
-        print(f"[+] Loading Weights from: {weights_path}...")
-
-        checkpoint = torch.load(weights_path, map_location="cpu")
-        model.load_state_dict(checkpoint, strict=False)    
-
-        model.eval()
-        return model, tokenizer
-
-    except FileNotFoundError:
-        print(f"CRITICAL ERROR: Weights not found at {weights_path}")
-        sys.exit(1)
 
 def main():
     args = parse_arguments()
-    # Load our system (model + tokenizer)
-    print(f"Loading PassLLM System...")
-    model, tokenizer = load()
+    profile = load_profile(args.file)
 
-    profile = load_profile(args)
+    t_load = time.perf_counter()
+    try:
+        model, tokenizer = load_full_system(weights_path=args.weights)
+    except FileNotFoundError as e:
+        print(f"CRITICAL ERROR: {e}")
+        sys.exit(1)
+    print(f"[+] System ready in {time.perf_counter() - t_load:.2f}s")
 
-    if args.fast:
-        schedule = Config.SCHEDULE_FAST
-        print("[+] Mode: FAST (Lower accuracy, higher speed)")
-    elif args.superfast:
+    if args.superfast:
         schedule = Config.SCHEDULE_SUPERFAST
-        print("[+] Mode: SUPERFAST (Lowest accuracy, highest speed)")
+        mode_label = "SUPERFAST"
+    elif args.fast:
+        schedule = Config.SCHEDULE_FAST
+        mode_label = "FAST"
     elif args.deep:
         schedule = Config.SCHEDULE_DEEP
-        print("[+] Mode: DEEP (Highest accuracy, slowest speed)")
+        mode_label = "DEEP"
+    elif args.superdeep:
+        schedule = Config.SCHEDULE_SUPERDEEP
+        mode_label = "SUPERDEEP"
     else:
         schedule = Config.SCHEDULE_STANDARD
-        print("[+] Mode: STANDARD (High accuracy)")
+        mode_label = "STANDARD"
 
-    print(f"[+] Locked: {profile['name']}")
-    print("[+] Guessing...")
+    print(f"[+] Mode: {mode_label} ({schedule})")
+    print(f"[+] Target: {profile.get('name', 'Unknown')}")
 
-    candidates = predict_password(model, tokenizer, profile, beam_schedule=schedule)
+    candidates = []
+    pbar = None
 
-    print(f"\n--- TOP GUESSES ---")
+    t_gen = time.perf_counter()
+    try:
+        for update in predict_password(
+            model=model,
+            tokenizer=tokenizer,
+            target_profile=profile,
+            depth=Config.INFERENCE_DEPTH,
+            beam_schedule=schedule,
+            runs=Config.INFERENCE_NUM_RUNS,
+            keep_ratio=Config.INFERENCE_KEEP_RATIO,
+            epsilon=Config.EPSILON_END_PROB,
+            max_password_length=Config.MAX_PASSWORD_LENGTH,
+            min_password_length=Config.MIN_PASSWORD_LENGTH,
+        ):
+            status = update.get("status")
+            if status == "awake":
+                pbar = tqdm(total=Config.INFERENCE_NUM_RUNS, desc="Inference runs", ncols=80)
+            elif status == "progress" and pbar is not None:
+                pbar.update(1)
+                pbar.set_postfix(candidates=update["amount"])
+            elif status == "success":
+                candidates = update.get("candidates", [])
+    finally:
+        if pbar is not None:
+            pbar.close()
+
+    print(f"[+] Inference finished in {time.perf_counter() - t_gen:.2f}s ({len(candidates)} unique candidates)")
+
+    print("\n--- TOP GUESSES ---")
     print(f"{'CONFIDENCE':<12} | {'PASSWORD'}")
-    print("-" * 30)
+    print("-" * 34)
+    for cand in candidates[:100]:
+        print(f"{cand['probability']:>6.2f}%      | {cand['password']} ({cand['score']:.4f} log)")
 
-    for cand in candidates[:100]: # Show top 100, the rest will be logged in /results
-        pwd = cand['password']
-        # Prefer normalized percentage if generation attached it
-        if 'probability' in cand:
-            print(f"{cand['probability']:.2f}% | {pwd} ({cand['score']:.4f} log)")
-        else:
-            prob = torch.exp(torch.tensor(cand['score'])).item()
-            if prob > 0.001:
-                print(f"{prob:.2%}       | {pwd} ({cand['score']:.4f} log)")
-            else:
-                print(f"{cand['score']:.4f} (log) | {pwd}")
-
-    safe_name = profile.get('name', 'target').replace(" ", "_")
+    safe_name = (profile.get("name") or "target").strip().replace(" ", "_") or "target"
     output_path = Config.RESULTS_DIR / f"guesses_{safe_name}.json"
-
-    output_data = []
-    for cand in candidates:
-        text = cand['password']
-        
-        if 'probability' in cand:
-            prob = cand['probability']
-
-        output_data.append({
-            "password": text,
-            "confidence": f"{prob:.4f}%",
-            "log_score": cand['score']
-        })
-
     counter = 1
     while output_path.exists():
         output_path = Config.RESULTS_DIR / f"guesses_{safe_name}_{counter}.json"
         counter += 1
 
-    print(f"\n[+] Saving {len(candidates)} candidates to: {output_path}")
+    output_data = [
+        {
+            "password": c["password"],
+            "confidence": f"{c['probability']:.2f}%",
+            "log_score": c["score"],
+        }
+        for c in candidates
+    ]
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output_data, f, indent=4)
-    
+
+    print(f"\n[+] Saved {len(candidates)} candidates to: {output_path}")
+
 
 if __name__ == "__main__":
     main()

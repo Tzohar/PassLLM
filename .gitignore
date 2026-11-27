@@ -1,8 +1,14 @@
 __pycache__/
-*.zip
+*.py[cod]
 *.pth
+*.pt
+*.safetensors
+*.bin
+*.gguf
+*.zip
 *.tar.gz
 *.log
+*.tmp
 results/
-*.pdf*
-models/checkpoints/
+models/base_model/
+models/vocab_cache/
