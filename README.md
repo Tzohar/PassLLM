@@ -4,7 +4,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-%23EE4C2C.svg?style=flat&logo=PyTorch&logoColor=white)](https://pytorch.org/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CUDA](https://img.shields.io/badge/CUDA-12.1-green.svg?logo=nvidia&logoColor=white)](https://developer.nvidia.com/cuda-toolkit)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tzohar/PassLLM/blob/refactor-inference-only/PassLLM_Demo.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tzohar/PassLLM/blob/main/PassLLM_Demo.ipynb)
 [![Email](https://img.shields.io/badge/Email-PassLLM%40proton.me-blue?style=flat&logo=protonmail&logoColor=white)](mailto:passllm@proton.me)
 
 ## About The Project
@@ -23,7 +23,7 @@ The model fine-tunes 7B/4B parameter LLMs on millions of leaked PII records usin
 * **Pre-trained Weights:** Includes robust models pre-trained on millions of real-world records from major PII breaches (e.g., Post Millennial, ClixSense) combined with the COMB dataset.
 
 ## Use Guide
-> **Tip:** You can run this tool instantly without any local installation by opening our [Google Colab Demo](https://colab.research.google.com/github/Tzohar/PassLLM/blob/refactor-inference-only/PassLLM_Demo.ipynb), providing your target's PII, and simply executing each cell in order.
+> **Tip:** You can run this tool instantly without any local installation by opening our [Google Colab Demo](https://colab.research.google.com/github/Tzohar/PassLLM/blob/main/PassLLM_Demo.ipynb), providing your target's PII, and simply executing each cell in order.
 
 ### Installation
 * **Python:** 3.10+
@@ -31,7 +31,7 @@ The model fine-tunes 7B/4B parameter LLMs on millions of leaked PII records usin
 
 ```bash
 # 1. Clone the repository
-git clone -b refactor-inference-only https://github.com/Tzohar/PassLLM.git
+git clone https://github.com/Tzohar/PassLLM.git
 cd PassLLM
 
 # 2. Install dependencies automatically for your hardware
