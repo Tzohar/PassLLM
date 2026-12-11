@@ -6,7 +6,6 @@
 [![CUDA](https://img.shields.io/badge/CUDA-12.1-green.svg?logo=nvidia&logoColor=white)](https://developer.nvidia.com/cuda-toolkit)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tzohar/PassLLM/blob/main/PassLLM_Demo.ipynb)
 [![Email](https://img.shields.io/badge/Email-PassLLM%40proton.me-blue?style=flat&logo=protonmail&logoColor=white)](mailto:passllm@proton.me)
-> **Help shape the roadmap for PassLLM**  
 > Whether you're testing this for a pentest/red team engagement, Active Directory auditing, DFIR, research, or just exploring local LLMs - I'd love your honest feedback on what works, what breaks, and what features would actually be useful to you.  
 > **[Take the feedback survey!](https://forms.gle/MwcyX2NRFWA7oSAh7)** <sub>(`https://forms.gle/MwcyX2NRFWA7oSAh7`)</sub>
 ## About The Project
